@@ -1,0 +1,20 @@
+{
+	"name": "usage",
+	"version": "0.1.0",
+	"category": "integration",
+	"skills": ["skills/usage/SKILL.md"],
+	"description": "Counts the tokens of every model and role, and keeps the limits and switches the user sets",
+	"runtime": "node",
+	"entry": "src/index.ts",
+	"host": "^0.11.7",
+	"dependencies": {
+		"core": {
+			"source": "core",
+			"version": "^0.23.35"
+		},
+		"chat": {
+			"source": "chat",
+			"version": "^0.7.67"
+		}
+	}
+}
