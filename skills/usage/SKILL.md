@@ -8,7 +8,7 @@ commands: usage
 
 Console tool: `mcp__yena__run_command`.
 
-- `usage show`: today by provider. `usage show week --by model`, `usage show month --by role`, `usage show --by purpose --here` (this chat with its subchats).
+- `usage show`: today by provider. `usage show week --by model`, `usage show month --by role`, `usage show --by purpose --here` (this chat with its subchats). `--by work`: each subchat. `--by agent`: Claude's own agents, how many runs, failures and actions; how good the work of a role was is in `team stats`.
 - `usage limit`: the limits. `usage limit gemini 500k`, `usage limit all 3m`, `usage limit all none`: the user is asked.
 - `usage extra`: model calls nobody asked for. `usage extra router off`: the user is asked.
 

@@ -1,7 +1,7 @@
 import type {Command, CommandContext} from '../../../src/api.js';
 import {EXTRA_CALLS, type ExtraCall, type WorkPlace} from './deps/chat.js';
 import {commandError, sanitizeText} from './deps/core.js';
-import {dayStart, sumBy, type Entry, type Ledger} from './ledger.js';
+import {dayStart, sumBy, type Entry, type Ledger, type Sum} from './ledger.js';
 import {ALL, isExtra, isName, readTokens, tokens, usageTab, type RuleStore} from './rules.js';
 
 export type CommandDeps = {ledger: Ledger; rules: RuleStore; place: (ctx: CommandContext) => WorkPlace; now?: () => number};
@@ -12,6 +12,8 @@ const BY: Record<string, (e: Entry) => string> = {
 	model: e => `${e.provider} ${e.model ?? '(model not told)'}`,
 	role: e => e.role ?? '(no role)',
 	purpose: e => e.purpose,
+	work: e => (e.work === undefined ? '(the chats themselves)' : `${e.session?.slice(0, 8) ?? ''} ${e.work}${e.role === undefined ? '' : ` ${e.role}`}`.trim()),
+	agent: e => (e.agent === undefined ? '(the chats themselves)' : `${e.agent.type}${e.role === undefined ? '' : ` (called by ${e.role})`}`),
 	chat: e => e.session?.slice(0, 8) ?? '(no chat)',
 	day: e => {
 		const d = new Date(dayStart(e.at));
@@ -20,6 +22,9 @@ const BY: Record<string, (e: Entry) => string> = {
 };
 const SHOW = 'usage show [period] [--by <what>] [--here]';
 const ROWS = 30;
+const time = (ms: number): string => (ms < 60_000 ? `${Math.round(ms / 1000)}s` : `${Math.round(ms / 60_000)}m`);
+/** How the runs of an agent went: whether it is worth its tokens. */
+const runs = (s: Sum): string => (s.runs === 0 ? '' : `; ${s.runs} ${s.runs === 1 ? 'run' : 'runs'}${s.failed > 0 ? `, ${s.failed} failed` : ''}${s.stopped > 0 ? `, ${s.stopped} stopped` : ''}, on average ${Math.round(s.tools / s.runs)} actions in ${time(s.ms / s.runs)}`);
 const plain = (s: string): string => sanitizeText(s, 80);
 const wrong = (line: string): Error => commandError('usage', `Usage: ${line}`);
 
@@ -41,10 +46,10 @@ export function createCommand({ledger, rules, place, now = Date.now}: CommandDep
 		const entries = (await ledger.read(dayStart(now(), PERIODS[period as keyof typeof PERIODS]))).filter(e => !here || e.session === session);
 		if (entries.length === 0) ctx.print('Nothing was used.');
 		const rows = sumBy(entries, BY[by]!);
-		for (const [name, s] of rows.slice(0, ROWS)) ctx.print(`${plain(name)}  ${s.about ? 'about ' : ''}${tokens(s.read + s.written)} tokens: read ${tokens(s.read)}, written ${tokens(s.written)}${s.again > 0 ? `; ${tokens(s.again)} read again from a cache` : ''}`);
+		for (const [name, s] of rows.slice(0, ROWS)) ctx.print(`${plain(name)}  ${s.about ? 'about ' : ''}${tokens(s.read + s.written)} tokens: read ${tokens(s.read)}, written ${tokens(s.written)}${s.again > 0 ? `; ${tokens(s.again)} read again from a cache` : ''}${by === 'agent' ? runs(s) : ''}`);
 		if (rows.length > ROWS) ctx.print(`and ${rows.length - ROWS} more`);
 		if (rows.length > 1) {
-			const [[, all]] = sumBy(entries, () => '') as [[string, ReturnType<typeof sumBy>[number][1]]];
+			const [[, all]] = sumBy(entries, () => '') as [[string, Sum]];
 			ctx.print(`Together  ${all.about ? 'about ' : ''}${tokens(all.read + all.written)} tokens`);
 		}
 		limits(ctx);
@@ -72,7 +77,7 @@ export function createCommand({ledger, rules, place, now = Date.now}: CommandDep
 				args: [
 					{name: 'period', description: 'today (default), week or month: the last 7 or 30 days', optional: true},
 				],
-				options: [{name: '--by', value: '<what>', description: 'provider (default), model, role (in a team), purpose, chat or day'}, {name: '--here', description: 'Only this chat with its subchats'}],
+				options: [{name: '--by', value: '<what>', description: 'provider (default), model, role (in a team), work (s1.2), agent (the provider\'s own agents), purpose, chat or day'}, {name: '--here', description: 'Only this chat with its subchats'}],
 				notes: ['"about": a provider told no numbers, so they are reckoned from the size of the chat or the text'],
 			},
 			{
