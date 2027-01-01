@@ -48,6 +48,20 @@ test('sums by provider, model, role and chat', async () => {
 	for (const bad of ['show year', 'show --by', 'show --by colour', 'show today week']) await assert.rejects(s.run(bad), /Usage/);
 });
 
+test('sums by work and by the agents of the provider, with how their runs went', async () => {
+	const s = await setup();
+	const agent = {type: 'Explore', runs: 3, failed: 1, stopped: 0, tools: 30, ms: 270_000};
+	s.ledger.add(note({work: 's1.2', role: 'coder', purpose: 'subchat', model: 'big'}));
+	s.ledger.add(note({work: 's1.2', role: 'coder', purpose: 'subchat', model: 'small', input: 900, agent}));
+	s.ledger.add(note());
+	assert.match(await s.run('show --by work'), /^chat-one s1\.2 coder {2}1\.2k[^]*\(the chats themselves\) {2}200/);
+	assert.match(await s.run('show --by agent'), /^Explore \(called by coder\) {2}1\.0k[^\n]*; 3 runs, 1 failed, on average 10 actions in 2m\n\(the chats themselves\) {2}400/);
+	assert.match(await s.run('show --by model'), /a small {2}1\.0k/);
+	assert.equal(s.ledger.today('a'), 1400, 'the limit of a day counts them as before');
+	await s.ledger.flushed();
+	assert.equal((await openLedger(path.join(s.dir, 'months'), log, s.now)).today('a'), 1400);
+});
+
 test('days and months: a new day starts at nothing, an old one is still shown', async () => {
 	const s = await setup();
 	s.ledger.add(note());

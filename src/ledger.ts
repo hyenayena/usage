@@ -4,7 +4,7 @@ import type {Logger} from '../../../src/api.js';
 import type {UsageNote} from './deps/chat.js';
 
 export type Entry = UsageNote & {at: number};
-export type Sum = {calls: number; read: number; again: number; written: number; about: boolean};
+export type Sum = {calls: number; read: number; again: number; written: number; about: boolean; runs: number; failed: number; stopped: number; tools: number; ms: number};
 
 export const KEEP_MONTHS = 13;
 const FILE = /^\d{4}-\d{2}\.jsonl$/;
@@ -18,9 +18,11 @@ export const dayStart = (at: number, back = 0): number => {
 /** What counts towards a limit: all but what was read again from a cache, which costs next to nothing. */
 export const counted = (n: Pick<UsageNote, 'input' | 'cacheWrite' | 'output'>): number => n.input + n.cacheWrite + n.output;
 
+const isCount = (n: unknown): boolean => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 const isEntry = (v: unknown): v is Entry => {
 	const e = v as Partial<Entry> | null;
-	return typeof e === 'object' && e !== null && [e.at, e.calls, e.input, e.cacheRead, e.cacheWrite, e.output].every(n => typeof n === 'number' && Number.isFinite(n) && n >= 0) && typeof e.provider === 'string' && typeof e.purpose === 'string';
+	const a = e?.agent;
+	return typeof e === 'object' && e !== null && [e.at, e.calls, e.input, e.cacheRead, e.cacheWrite, e.output].every(isCount) && typeof e.provider === 'string' && typeof e.purpose === 'string' && (a === undefined || (typeof a === 'object' && a !== null && typeof a.type === 'string' && [a.runs, a.failed, a.stopped, a.tools, a.ms].every(isCount)));
 };
 
 export type Ledger = Awaited<ReturnType<typeof openLedger>>;
@@ -87,8 +89,9 @@ export function sumBy(entries: readonly Entry[], key: (e: Entry) => string): [st
 	const out = new Map<string, Sum>();
 	for (const e of entries) {
 		const k = key(e);
-		const s = out.get(k) ?? {calls: 0, read: 0, again: 0, written: 0, about: false};
-		out.set(k, {calls: s.calls + e.calls, read: s.read + e.input + e.cacheWrite, again: s.again + e.cacheRead, written: s.written + e.output, about: s.about || e.about === true});
+		const s = out.get(k) ?? {calls: 0, read: 0, again: 0, written: 0, about: false, runs: 0, failed: 0, stopped: 0, tools: 0, ms: 0};
+		const a = e.agent;
+		out.set(k, {calls: s.calls + e.calls, read: s.read + e.input + e.cacheWrite, again: s.again + e.cacheRead, written: s.written + e.output, about: s.about || e.about === true, runs: s.runs + (a?.runs ?? 0), failed: s.failed + (a?.failed ?? 0), stopped: s.stopped + (a?.stopped ?? 0), tools: s.tools + (a?.tools ?? 0), ms: s.ms + (a?.ms ?? 0)});
 	}
 	return [...out].sort(([, a], [, b]) => b.read + b.written - a.read - a.written);
 }

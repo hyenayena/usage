@@ -1,6 +1,6 @@
 {
 	"name": "usage",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"category": "integration",
 	"skills": ["skills/usage/SKILL.md"],
 	"description": "Counts the tokens of every model and role, and keeps the limits and switches the user sets",
@@ -14,7 +14,7 @@
 		},
 		"chat": {
 			"source": "chat",
-			"version": "^0.7.67"
+			"version": "^0.7.74"
 		}
 	}
 }
